@@ -1,0 +1,2 @@
+# The scripts run in Linux (WSL2 or native); keep LF even on a Windows checkout
+*.sh text eol=lf

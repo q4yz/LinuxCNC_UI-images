@@ -1,0 +1,3 @@
+# Built images go to GitHub Releases, not into git
+output/
+*.log
