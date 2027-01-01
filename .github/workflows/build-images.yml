@@ -1,0 +1,123 @@
+# Builds the SD card images with a LinuxCNC_UI release and puts them in a
+# draft release: nothing is public until the draft is published by hand.
+# Actions -> Build images -> Run workflow.
+name: Build images
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_version:
+        description: "Version of the images (new release tag here), e.g. v1.1.0"
+        required: true
+      ui_version:
+        description: "LinuxCNC_UI release tag; empty = the newest release (no -rc)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: build-images
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      ui: ${{ steps.pick.outputs.ui }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ inputs.image_version }}
+          UI: ${{ inputs.ui_version }}
+        run: |
+          [[ "$IMAGE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9]+)?$ ]] || { echo "::error::image_version must look like v1.1.0"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$IMAGE" > /dev/null 2>&1; then
+            echo "::error::$IMAGE exists already"; exit 1
+          fi
+          [ -n "$UI" ] || UI="$(gh api repos/q4yz/LinuxCNC_UI/releases/latest --jq .tag_name)"
+          gh api "repos/q4yz/LinuxCNC_UI/releases/tags/$UI" > /dev/null
+          echo "LinuxCNC_UI $UI" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "ui=$UI" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [bigtreetech-cb1, rpi4b]
+    steps:
+      - uses: actions/checkout@v5
+
+      # A build needs about 40 GB
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+
+      - name: arm64 emulation
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-user-static binfmt-support arch-test
+
+      - name: Build
+        env:
+          UI_BRANCH: ${{ needs.version.outputs.ui }}
+          BOARD: ${{ matrix.board }}
+        run: |
+          sudo env UI_BRANCH="$UI_BRANCH" bash run-build.sh "$BOARD" || { tail -n 200 build.log; exit 1; }
+          grep "Staged LinuxCNC_UI" build.log
+          ls -lh output
+          (cd output && sha256sum -c ./*.sha)
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-${{ matrix.board }}
+          path: build.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.board }}
+          path: |
+            output/*.img.xz
+            output/*.img.xz.sha
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  draft:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: images
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ inputs.image_version }}
+          UI: ${{ needs.version.outputs.ui }}
+        run: |
+          cat > notes.md <<EOF
+          SD card images with a real-time kernel, LinuxCNC and
+          [LinuxCNC_UI $UI](https://github.com/q4yz/LinuxCNC_UI/releases/tag/$UI) preinstalled.
+
+          | File | Boards |
+          |---|---|
+          | \`…Bigtreetech-cb1…\` | BigTreeTech CB1 (e.g. on a Manta M8P) |
+          | \`…Rpi4b…\` | Raspberry Pi 3, 4, 400, 5, CM4, CM5 |
+
+          Flashing, first boot and passwords: see the [README](https://github.com/$GITHUB_REPOSITORY#flashing).
+
+          Built automatically, **not yet booted on a board**.
+          EOF
+          gh release create "$IMAGE" images/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --title "$IMAGE (LinuxCNC_UI $UI)" --notes-file notes.md

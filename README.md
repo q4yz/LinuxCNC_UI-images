@@ -88,6 +88,12 @@ The real-time threads show `FF 98` / `FF 97`. Latency without LinuxCNC:
 sudo cyclictest -m -Sp90 -i200 -h400 -q -D 60
 ```
 
+## Building a new version on GitHub
+
+*Actions → Build images → Run workflow*: give the images a version (e.g. `v1.1.0`). It
+builds both boards with the newest LinuxCNC_UI release, or with the release tag you enter,
+and puts them in a **draft** release. Boot them on a board, then publish the draft.
+
 ## Building the images yourself
 
 On Ubuntu 24.04 (native, or WSL2 on Windows), as root:
@@ -103,7 +109,7 @@ bash run-build.sh bigtreetech-cb1    # or one board: bigtreetech-cb1 | rpi4b
   20 minutes. It needs about 40 GB of disk.
 * The images land in `output/`, the log in `build.log`.
 * LinuxCNC_UI comes from `main` on GitHub. `UI_REPO=<path or URL>` and
-  `UI_BRANCH=<branch>` pick another checkout or branch; only committed changes are used.
+  `UI_BRANCH=<branch or release tag>` pick another checkout or version; only committed changes are used.
 * The build clones the [Armbian build framework](https://github.com/armbian/build) to
   `/root/armbian-build` on first use.
 * On WSL2, keep the Ubuntu disk on a drive with enough space
