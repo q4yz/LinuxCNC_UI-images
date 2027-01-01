@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the LinuxCNC_UI frontend natively on the x86 build host (the CB1's 1 GB RAM
+# Builds the Kutter frontend natively on the x86 build host (the CB1's 1 GB RAM
 # can't run `vite build`) and stages the repo for the image.
 #   stage-ui.sh <output dir>
 # The frontend dist is plain HTML/JS/CSS, so building it on x86 is fine for arm64.
@@ -65,4 +65,4 @@ rm -rf "$WORK/frontend/node_modules" "$WORK/.build-venv" "$SCHEMA_DIR"
 
 mkdir -p "$OUT"
 rsync -a --delete "$WORK/" "$OUT/"
-echo "Staged LinuxCNC_UI $(git -C "$WORK" rev-parse --short HEAD) ($UI_BRANCH) -> $OUT"
+echo "Staged Kutter $(git -C "$WORK" rev-parse --short HEAD) ($UI_BRANCH) -> $OUT"

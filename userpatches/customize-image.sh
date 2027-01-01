@@ -2,7 +2,7 @@
 
 # arguments: $RELEASE $LINUXFAMILY $BOARD $BUILD_DESKTOP
 # Runs inside the image chroot: installs LinuxCNC (uspace, uses the PREEMPT_RT kernel)
-# and LinuxCNC_UI, so the CB1 needs no internet on first boot.
+# and Kutter, so the CB1 needs no internet on first boot.
 
 RELEASE=$1
 LINUXFAMILY=$2
@@ -72,7 +72,7 @@ apt-mark hold $(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'linux-image
 	'linux-u-boot-*' 'armbian-bsp-cli-*' 2> /dev/null | awk '$1 == "ii" { print $2 }')
 
 # --- User account -------------------------------------------------------------
-# Created here instead of by Armbian's first-login wizard: LinuxCNC_UI lives in the
+# Created here instead of by Armbian's first-login wizard: Kutter lives in the
 # user's home and must be installed at build time. Mirrors what armbian-firstlogin does.
 useradd --create-home --shell /bin/bash --comment Remora --user-group "$UI_USER"
 for g in sudo netdev audio video disk tty users games dialout plugdev input bluetooth systemd-journal ssh render; do
@@ -98,7 +98,7 @@ systemctl set-default multi-user.target
 systemctl disable lightdm 2> /dev/null || true
 rm -f /etc/systemd/system/display-manager.service
 
-# --- LinuxCNC_UI --------------------------------------------------------------
+# --- Kutter --------------------------------------------------------------
 # The repo arrives with frontend/dist prebuilt on the build host (stage-ui.sh).
 # nodejs/npm stay installed for the project's own on-device update scripts.
 apt-get install -y nodejs npm
@@ -134,7 +134,7 @@ rm -rf /tmp/build-shims /usr/local/bin/npm
 # install.sh chmods start_network.sh (tracked as 644); ignore mode bits so `git pull` stays clean
 sudo -u "$UI_USER" git -C "$UI_DIR" config core.fileMode false
 if [[ -n "$(sudo -u "$UI_USER" git -C "$UI_DIR" status --porcelain)" ]]; then
-	echo "LinuxCNC_UI checkout is dirty after install:" >&2
+	echo "Kutter checkout is dirty after install:" >&2
 	sudo -u "$UI_USER" git -C "$UI_DIR" status --short >&2
 	exit 1
 fi
@@ -157,7 +157,7 @@ EOF
 chmod 755 /usr/local/sbin/linuxcnc-ui-newca
 cat > /etc/systemd/system/linuxcnc-ui-newca.service <<- 'EOF'
 	[Unit]
-	Description=LinuxCNC UI - create this device's own HTTPS certificate authority (first boot)
+	Description=Kutter - create this device's own HTTPS certificate authority (first boot)
 	ConditionPathExists=!/var/lib/linuxcnc-ui/ca-done
 	Before=nginx.service linuxcnc-ui-cert.service
 
