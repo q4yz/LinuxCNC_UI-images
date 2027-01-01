@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds an Armbian trixie image with a PREEMPT_RT kernel, LinuxCNC and LinuxCNC_UI.
+# Builds an Armbian trixie image with a PREEMPT_RT kernel, LinuxCNC and Kutter.
 # Run inside WSL2 Ubuntu as root:
 #   bash /mnt/d/Linuxcnc_RT_ubuntu/build.sh [bigtreetech-cb1|rpi4b]
 # rpi4b is Armbian's image for every 64-bit Raspberry Pi (3, 4, 400, 5).
@@ -27,7 +27,7 @@ awk -v line="$CONSOLE_LINE" '$0 == line {
 
 # The user is created in customize-image.sh, so Armbian's first-login preset must not run
 rm -f "$BUILD/userpatches/firstboot.conf"
-# LinuxCNC_UI with its frontend prebuilt on this host; customize-image.sh sees it as /tmp/overlay/LinuxCNC_UI
+# Kutter with its frontend prebuilt on this host; customize-image.sh sees it as /tmp/overlay/LinuxCNC_UI
 bash "$HERE/stage-ui.sh" "$BUILD/userpatches/overlay/LinuxCNC_UI"
 
 cd "$BUILD"

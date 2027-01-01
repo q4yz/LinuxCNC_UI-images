@@ -1,4 +1,4 @@
-# Builds the SD card images with a LinuxCNC_UI release and puts them in a
+# Builds the SD card images with a Kutter release and puts them in a
 # draft release: nothing is public until the draft is published by hand.
 # Actions -> Build images -> Run workflow.
 name: Build images
@@ -10,7 +10,7 @@ on:
         description: "Version of the images (new release tag here), e.g. v1.1.0"
         required: true
       ui_version:
-        description: "LinuxCNC_UI release tag; empty = the newest release (no -rc)"
+        description: "Kutter release tag; empty = the newest release (no -rc)"
         required: false
         default: ""
 
@@ -37,7 +37,7 @@ jobs:
           fi
           [ -n "$UI" ] || UI="$(gh api repos/q4yz/LinuxCNC_UI/releases/latest --jq .tag_name)"
           gh api "repos/q4yz/LinuxCNC_UI/releases/tags/$UI" > /dev/null
-          echo "LinuxCNC_UI $UI" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Kutter $UI" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "ui=$UI" >> "$GITHUB_OUTPUT"
 
   build:
@@ -70,7 +70,7 @@ jobs:
           BOARD: ${{ matrix.board }}
         run: |
           sudo env UI_BRANCH="$UI_BRANCH" bash run-build.sh "$BOARD" || { tail -n 200 build.log; exit 1; }
-          grep "Staged LinuxCNC_UI" build.log
+          grep "Staged Kutter" build.log
           ls -lh output
           (cd output && sha256sum -c ./*.sha)
 
@@ -108,7 +108,7 @@ jobs:
         run: |
           cat > notes.md <<EOF
           SD card images with a real-time kernel, LinuxCNC and
-          [LinuxCNC_UI $UI](https://github.com/q4yz/LinuxCNC_UI/releases/tag/$UI) preinstalled.
+          [Kutter $UI](https://github.com/q4yz/LinuxCNC_UI/releases/tag/$UI) preinstalled.
 
           | File | Boards |
           |---|---|
@@ -120,4 +120,4 @@ jobs:
           Built automatically, **not yet booted on a board**.
           EOF
           gh release create "$IMAGE" images/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --draft --title "$IMAGE (LinuxCNC_UI $UI)" --notes-file notes.md
+            --draft --title "$IMAGE (Kutter $UI)" --notes-file notes.md
